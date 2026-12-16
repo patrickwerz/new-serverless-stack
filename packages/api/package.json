@@ -1,0 +1,29 @@
+{
+  "name": "@app/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "tsx watch src/dev.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@app/db": "*",
+    "@aws-sdk/client-ssm": "^3.1191.0",
+    "@hono/aws-lambda": "^1.0.3",
+    "@hono/node-server": "^2.1.13",
+    "@hono/zod-validator": "^0.9.1",
+    "better-auth": "^1.7.30",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  }
+}

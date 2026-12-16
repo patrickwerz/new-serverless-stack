@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+cdk.out/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+.DS_Store
+coverage/
+packages/web/src/routeTree.gen.ts

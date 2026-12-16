@@ -1,0 +1,29 @@
+{
+  "name": "new-serverless-stack",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "infra"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @app/api run dev",
+    "dev:web": "npm --workspace @app/web run dev",
+    "build": "npm --workspace @app/db run build && npm --workspace @app/api run build && npm --workspace @app/web run build && npm --workspace @app/infra run build",
+    "typecheck": "npm --workspace @app/db run typecheck && npm --workspace @app/api run typecheck && npm --workspace @app/web run typecheck && npm --workspace @app/infra run typecheck",
+    "test": "npm --workspace @app/api run test && npm --workspace @app/infra run test",
+    "db:generate": "npm --workspace @app/db run generate",
+    "db:migrate": "npm --workspace @app/db run migrate",
+    "db:status": "npm --workspace @app/db run status",
+    "infra:synth": "npm --workspace @app/infra run synth",
+    "infra:diff": "npm --workspace @app/infra run diff",
+    "infra:deploy": "npm --workspace @app/infra run deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
