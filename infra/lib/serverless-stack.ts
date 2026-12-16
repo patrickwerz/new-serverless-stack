@@ -190,9 +190,10 @@ function handler(event) {
 function handler(event) {
   var request = event.request;
   if (request.headers.host && request.headers.host.value) {
-    request.headers["x-forwarded-host"] = { value: request.headers.host.value };
+    request.headers["x-public-host"] = { value: request.headers.host.value };
+  } else {
+    delete request.headers["x-public-host"];
   }
-  request.headers["x-forwarded-proto"] = { value: "https" };
   return request;
 }
         `.trim()),

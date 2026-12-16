@@ -156,5 +156,17 @@ describe("ServerlessStack CDK assertions", () => {
       o.OriginCustomHeaders?.some((h) => h.HeaderName === "x-origin-verify"),
     );
     expect(originWithHeader).toBeDefined();
+
+    // ApiForwardHostFunction uses x-public-host and avoids CloudFront disallowed x-forwarded-proto
+    const functions = template.findResources("AWS::CloudFront::Function");
+    const forwardHostEntry = Object.entries(functions).find(([logicalId]) =>
+      logicalId.startsWith("ApiForwardHostFunction"),
+    );
+    expect(forwardHostEntry).toBeDefined();
+    const functionCode = (
+      forwardHostEntry?.[1]?.Properties as { FunctionCode?: string }
+    )?.FunctionCode;
+    expect(functionCode).toContain("x-public-host");
+    expect(functionCode).not.toContain("x-forwarded-proto");
   });
 });

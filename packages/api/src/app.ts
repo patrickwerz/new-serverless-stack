@@ -11,6 +11,31 @@ export interface AppDependencies {
   originVerifySecret?: string;
 }
 
+function normalizeForwardedHeaders(input: Headers): Headers {
+  const publicHost = input.get("x-public-host");
+  if (!publicHost) {
+    return input;
+  }
+  const headers = new Headers(input);
+  headers.set("x-forwarded-host", publicHost);
+  headers.set(
+    "x-forwarded-proto",
+    input.get("cloudfront-forwarded-proto") ??
+      input.get("x-forwarded-proto") ??
+      "https",
+  );
+  return headers;
+}
+
+function normalizeForwardedRequest(request: Request): Request {
+  if (!request.headers.get("x-public-host")) {
+    return request;
+  }
+  return new Request(request, {
+    headers: normalizeForwardedHeaders(request.headers),
+  });
+}
+
 export function createApp(deps: AppDependencies) {
   const app = new Hono();
 
@@ -27,8 +52,15 @@ export function createApp(deps: AppDependencies) {
 
   const routes = app
     .route("/api/health", createHealthRoutes(deps.repo))
-    .all("/api/auth/*", (c) => deps.authHandler(c.req.raw))
-    .route("/api/tasks", createTasksRoutes(deps.repo, deps.getSession));
+    .all("/api/auth/*", (c) =>
+      deps.authHandler(normalizeForwardedRequest(c.req.raw)),
+    )
+    .route(
+      "/api/tasks",
+      createTasksRoutes(deps.repo, (headers) =>
+        deps.getSession(normalizeForwardedHeaders(headers)),
+      ),
+    );
 
   return routes;
 }

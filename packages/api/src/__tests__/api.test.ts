@@ -89,23 +89,34 @@ const USER_B = {
   name: "Bob",
 };
 
-function setupTestApp(options?: { originVerifySecret?: string }) {
+function setupTestApp(options?: {
+  originVerifySecret?: string;
+  authHandler?: (request: Request) => Promise<Response>;
+  getSession?: (headers: Headers) => Promise<{
+    user: typeof USER_A;
+    session: { id: string };
+  } | null>;
+}) {
   const repo = createInMemoryTaskRepo();
 
   const app = createApp({
     repo,
     originVerifySecret: options?.originVerifySecret,
-    authHandler: async () => new Response("auth-ok", { status: 200 }),
-    getSession: async (headers) => {
-      const token = headers.get("x-test-user");
-      if (token === "user-a") {
-        return { user: USER_A, session: { id: "sess-a" } };
-      }
-      if (token === "user-b") {
-        return { user: USER_B, session: { id: "sess-b" } };
-      }
-      return null;
-    },
+    authHandler:
+      options?.authHandler ??
+      (async () => new Response("auth-ok", { status: 200 })),
+    getSession:
+      options?.getSession ??
+      (async (headers) => {
+        const token = headers.get("x-test-user");
+        if (token === "user-a") {
+          return { user: USER_A, session: { id: "sess-a" } };
+        }
+        if (token === "user-b") {
+          return { user: USER_B, session: { id: "sess-b" } };
+        }
+        return null;
+      }),
   });
 
   return { app, repo };
@@ -313,5 +324,61 @@ describe("API routes & middleware", () => {
       headers: { "x-test-user": "user-b" },
     });
     expect(bDelete.status).toBe(404);
+  });
+
+  it("normalizes x-public-host into x-forwarded-host and x-forwarded-proto for auth and session handlers", async () => {
+    let capturedAuthRequest: {
+      forwardedHost: string | null;
+      forwardedProto: string | null;
+      body: unknown;
+    } | null = null;
+    let capturedSessionHeaders: {
+      forwardedHost: string | null;
+      forwardedProto: string | null;
+    } | null = null;
+
+    const { app } = setupTestApp({
+      authHandler: async (request) => {
+        capturedAuthRequest = {
+          forwardedHost: request.headers.get("x-forwarded-host"),
+          forwardedProto: request.headers.get("x-forwarded-proto"),
+          body: await request.json(),
+        };
+        return Response.json({ ok: true }, { status: 200 });
+      },
+      getSession: async (headers) => {
+        capturedSessionHeaders = {
+          forwardedHost: headers.get("x-forwarded-host"),
+          forwardedProto: headers.get("x-forwarded-proto"),
+        };
+        return { user: USER_A, session: { id: "sess-a" } };
+      },
+    });
+
+    const authRes = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-public-host": "d111111.cloudfront.net",
+      },
+      body: JSON.stringify({ email: "alice@example.com", name: "Alice" }),
+    });
+    expect(authRes.status).toBe(200);
+    expect(capturedAuthRequest).toEqual({
+      forwardedHost: "d111111.cloudfront.net",
+      forwardedProto: "https",
+      body: { email: "alice@example.com", name: "Alice" },
+    });
+
+    const tasksRes = await app.request("/api/tasks", {
+      headers: {
+        "x-public-host": "d111111.cloudfront.net",
+      },
+    });
+    expect(tasksRes.status).toBe(200);
+    expect(capturedSessionHeaders).toEqual({
+      forwardedHost: "d111111.cloudfront.net",
+      forwardedProto: "https",
+    });
   });
 });

@@ -14,7 +14,7 @@ Amazon CloudFront (cloudfront.Distribution)
    │               no distribution-level 403/404 CustomErrorResponses)
    └─ /api/*  ──► AWS Lambda Function URL (AuthType: NONE; caching disabled)
                   • Injects x-origin-verify header from SSM SecureString
-                  • ApiForwardHostFunction copies Host → x-forwarded-host
+                  • ApiForwardHostFunction copies Host → x-public-host (normalized by Hono)
                      │
                      ▼
                  AWS Lambda (Node.js 22 ARM64, ESM lambdalith)
@@ -50,7 +50,7 @@ new-serverless-stack/
   - CloudFront receives the `x-origin-verify` header value at deploy time via an `AwsCustomResource` (`SSM:getParameter` with `WithDecryption: true`, `installLatestAwsSdk: false`) because CloudFormation does not support `{{resolve:ssm-secure:...}}` inside `OriginCustomHeaders`.
 - **Single-Origin CloudFront Routing:**
   - `SpaRewriteFunction` (viewer-request on `/*`) rewrites extensionless SPA routes to `/index.html` without hijacking `/api/*` `404` JSON responses.
-  - `ApiForwardHostFunction` (viewer-request on `/api/*`) preserves the public CloudFront domain in `x-forwarded-host` so BetterAuth (`trustedProxyHeaders: true` + `*.cloudfront.net` `allowedHosts`) works without any CloudFront ↔ Lambda circular dependency.
+  - `ApiForwardHostFunction` (viewer-request on `/api/*`) copies the public CloudFront `Host` header into `x-public-host` (avoiding CloudFront's disallowed `x-forwarded-proto` edge header restriction), which Hono normalizes into `x-forwarded-host` and `x-forwarded-proto` so BetterAuth (`trustedProxyHeaders: true` + `*.cloudfront.net` `allowedHosts`) works without any CloudFront ↔ Lambda circular dependency.
 - **Aurora DSQL + Drizzle ORM (`@aws/aurora-dsql-drizzle`):**
   - SigV4 IAM authentication (`dsql:DbConnectAdmin` / `dsql:DbConnect`), no VPC or NAT Gateway required.
   - UUID primary keys (`defaultRandom()`), DSQL-linted statement-by-statement DDL migrations (`CREATE [UNIQUE] INDEX ASYNC`), and `db.transactionWithRetry(...)` for Optimistic Concurrency Control (OCC) conflict retries.
